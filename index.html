@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verifikasi</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #050a14;
+    --surface: #0d1626;
+    --border: #1e3a5f;
+    --accent: #00c8ff;
+    --accent2: #0066ff;
+    --text: #e8f4ff;
+    --muted: #4a7fa5;
+    --success: #00e5a0;
+    --glow: rgba(0,200,255,0.15);
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    font-family: 'Syne', sans-serif;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* Ambient glow blobs */
+  body::after {
+    content: '';
+    position: fixed;
+    width: 600px; height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,102,255,0.08) 0%, transparent 70%);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 52px 48px;
+    width: 420px;
+    max-width: 95vw;
+    box-shadow:
+      0 0 60px rgba(0,200,255,0.06),
+      0 40px 80px rgba(0,0,0,0.5),
+      inset 0 1px 0 rgba(255,255,255,0.05);
+    position: relative;
+    z-index: 10;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  /* ---- SCREEN MANAGEMENT ---- */
+  .screen { display: none; flex-direction: column; align-items: center; }
+  .screen.active { display: flex; animation: fadeUp 0.5s ease forwards; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---- LOGO AREA ---- */
+  .logo-mark {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 40px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+  }
+  .logo-text {
+    font-size: 14px; font-weight: 700; letter-spacing: 3px;
+    color: var(--muted); text-transform: uppercase;
+  }
+
+  /* ---- DONUT SPINNER ---- */
+  .spinner-wrap {
+    position: relative;
+    width: 130px; height: 130px;
+    margin-bottom: 36px;
+  }
+
+  .spinner-svg {
+    width: 130px; height: 130px;
+    transform: rotate(-90deg);
+  }
+
+  .track {
+    fill: none;
+    stroke: rgba(0,200,255,0.08);
+    stroke-width: 10;
+  }
+
+  .arc {
+    fill: none;
+    stroke-width: 10;
+    stroke-linecap: round;
+    stroke: var(--accent);
+    stroke-dasharray: 280;
+    stroke-dashoffset: 70;
+    filter: drop-shadow(0 0 6px var(--accent));
+    animation: spinArc 2s cubic-bezier(0.6, 0.04, 0.4, 0.96) infinite;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+
+  @keyframes spinArc {
+    0%   { stroke-dashoffset: 260; transform: rotate(0deg); }
+    50%  { stroke-dashoffset: 40; }
+    100% { stroke-dashoffset: 260; transform: rotate(720deg); }
+  }
+
+  /* Inner icon */
+  .spinner-inner {
+    position: absolute;
+    inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .spinner-inner svg {
+    width: 28px; height: 28px;
+    opacity: 0.7;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 0.5; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.1); }
+  }
+
+  /* ---- STATUS TEXT ---- */
+  .status-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+    opacity: 0;
+    animation: fadeIn 0.4s ease 0.3s forwards;
+  }
+
+  .status-main {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    text-align: center;
+    min-height: 32px;
+    margin-bottom: 28px;
+    transition: opacity 0.3s ease;
+  }
+
+  /* Progress bar */
+  .progress-track {
+    width: 100%;
+    height: 3px;
+    background: rgba(0,200,255,0.1);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 999px;
+    width: 0%;
+    box-shadow: 0 0 10px var(--accent);
+    transition: width 0.4s ease;
+  }
+
+  .progress-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    align-self: flex-end;
+  }
+
+  /* Steps list */
+  .steps {
+    margin-top: 28px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .step-item {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    opacity: 0.4;
+    transition: opacity 0.4s, color 0.4s;
+  }
+  .step-item.done { color: var(--success); opacity: 1; }
+  .step-item.active { color: var(--accent); opacity: 1; }
+  .step-icon { width: 14px; height: 14px; flex-shrink: 0; }
+
+  /* ---- SLIDER SCREEN ---- */
+  .human-title {
+    font-size: 26px; font-weight: 800;
+    color: var(--text);
+    text-align: center;
+    margin-bottom: 8px;
+    line-height: 1.2;
+  }
+  .human-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px; color: var(--muted);
+    text-align: center; margin-bottom: 36px;
+    letter-spacing: 0.5px;
+  }
+
+  .shield-wrap {
+    width: 64px; height: 64px;
+    background: rgba(0,200,255,0.07);
+    border: 1px solid rgba(0,200,255,0.2);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 28px;
+  }
+
+  .slider-track {
+    width: 100%;
+    height: 56px;
+    background: rgba(0,200,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+    margin-bottom: 12px;
+  }
+
+  .slider-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 56px;
+    background: linear-gradient(135deg, rgba(0,200,255,0.12), rgba(0,102,255,0.12));
+    border-radius: 12px;
+    transition: width 0.05s;
+  }
+
+  .slider-label {
+    position: absolute;
+    inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+
+  .slider-handle {
+    position: absolute;
+    left: 4px; top: 4px; bottom: 4px;
+    width: 48px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 20px rgba(0,200,255,0.4), 0 4px 12px rgba(0,0,0,0.4);
+    transition: left 0.05s;
+    cursor: grab;
+  }
+  .slider-handle:active { cursor: grabbing; }
+  .slider-handle svg { width: 20px; height: 20px; }
+
+  .slider-arrows {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex; gap: 4px;
+    pointer-events: none;
+    animation: arrowBounce 1.2s ease-in-out infinite;
+  }
+  @keyframes arrowBounce {
+    0%,100% { opacity: 0.3; transform: translateY(-50%) translateX(0); }
+    50% { opacity: 0.8; transform: translateY(-50%) translateX(4px); }
+  }
+
+  .hint {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 1px;
+  }
+
+  /* ---- SUCCESS OVERLAY ---- */
+  #success-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  #success-overlay.show { opacity: 1; pointer-events: all; }
+
+  .success-icon {
+    width: 72px; height: 72px;
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.3);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    animation: successPop 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) forwards;
+  }
+  @keyframes successPop {
+    from { transform: scale(0.5); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .success-text {
+    font-size: 18px; font-weight: 700; color: var(--success);
+    letter-spacing: 1px;
+  }
+  .redirect-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px; color: var(--muted);
+    animation: blink 1s ease infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+</style>
+</head>
+<body>
+
+<div class="card" id="main-card">
+
+  <!-- SCREEN 1: LOADING -->
+  <div class="screen active" id="screen-loading">
+    <div class="logo-mark">
+      <!-- Shield logo SVG -->
+      <svg class="logo-icon" viewBox="0 0 32 32" fill="none">
+        <path d="M16 2L4 7v9c0 7.7 5.1 14.9 12 17 6.9-2.1 12-9.3 12-17V7L16 2z" fill="rgba(0,200,255,0.1)" stroke="#00c8ff" stroke-width="1.5"/>
+        <path d="M11 16l3.5 3.5L21 12" stroke="#00c8ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="logo-text">SecurePass</span>
+    </div>
+
+    <div class="spinner-wrap">
+      <svg class="spinner-svg" viewBox="0 0 130 130">
+        <circle class="track" cx="65" cy="65" r="50"/>
+        <circle class="arc" cx="65" cy="65" r="50"/>
+      </svg>
+      <div class="spinner-inner">
+        <!-- CPU/chip icon -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="#00c8ff" stroke-width="1.5">
+          <rect x="7" y="7" width="10" height="10" rx="1"/>
+          <path d="M9 7V4M12 7V4M15 7V4M9 20v-3M12 20v-3M15 20v-3M7 9H4M7 12H4M7 15H4M20 9h-3M20 12h-3M20 15h-3"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="status-label">System Check</div>
+    <div class="status-main" id="status-text">Memuat asset...</div>
+
+    <div class="progress-track" style="width:100%">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="progress-pct" id="progress-pct">0%</div>
+
+    <div class="steps">
+      <div class="step-item" id="step-0">
+        <svg class="step-icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 7l3.5 3.5L12 3"/></svg>
+        Menload Asset
+      </div>
+      <div class="step-item" id="step-1">
+        <svg class="step-icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 7l3.5 3.5L12 3"/></svg>
+        Mengecek Bot
+      </div>
+      <div class="step-item" id="step-2">
+        <svg class="step-icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 7l3.5 3.5L12 3"/></svg>
+        Memverifikasi
+      </div>
+      <div class="step-item" id="step-3">
+        <svg class="step-icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 7l3.5 3.5L12 3"/></svg>
+        Menyelesaikan
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: HUMAN VERIFY -->
+  <div class="screen" id="screen-human">
+    <div class="logo-mark">
+      <svg class="logo-icon" viewBox="0 0 32 32" fill="none">
+        <path d="M16 2L4 7v9c0 7.7 5.1 14.9 12 17 6.9-2.1 12-9.3 12-17V7L16 2z" fill="rgba(0,200,255,0.1)" stroke="#00c8ff" stroke-width="1.5"/>
+        <path d="M11 16l3.5 3.5L21 12" stroke="#00c8ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="logo-text">SecurePass</span>
+    </div>
+
+    <div class="shield-wrap">
+      <!-- User icon -->
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#00c8ff" stroke-width="1.5">
+        <circle cx="16" cy="11" r="5"/>
+        <path d="M6 27c0-5.5 4.5-10 10-10s10 4.5 10 10" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="human-title">Buktikan Bahwa<br>Anda Manusia</div>
+    <div class="human-sub">Geser slider ke ujung kanan untuk melanjutkan</div>
+
+    <div class="slider-track" id="slider-track">
+      <div class="slider-fill" id="slider-fill"></div>
+      <div class="slider-label" id="slider-label">GESER KE KANAN →</div>
+      <div class="slider-handle" id="slider-handle">
+        <!-- Arrow right icon -->
+        <svg viewBox="0 0 20 20" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 10h12M11 5l5 5-5 5"/>
+        </svg>
+      </div>
+      <div class="slider-arrows">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="rgba(0,200,255,0.4)" stroke-width="1.5" stroke-linecap="round">
+          <path d="M3 7h8M8 4l3 3-3 3"/>
+        </svg>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="rgba(0,200,255,0.2)" stroke-width="1.5" stroke-linecap="round">
+          <path d="M3 7h8M8 4l3 3-3 3"/>
+        </svg>
+      </div>
+    </div>
+    <div class="hint">Verifikasi diperlukan untuk keamanan akses</div>
+  </div>
+
+</div>
+
+<!-- SUCCESS OVERLAY -->
+<div id="success-overlay">
+  <div class="success-icon">
+    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#00e5a0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 18l7 7L29 10"/>
+    </svg>
+  </div>
+  <div class="success-text">Verifikasi Berhasil</div>
+  <div class="redirect-text">Mengalihkan halaman...</div>
+</div>
+
+<script>
+const steps = [
+  { id: 'step-0', label: 'Menload Asset...', pct: 25 },
+  { id: 'step-1', label: 'Mengecek Bot...', pct: 50 },
+  { id: 'step-2', label: 'Memverifikasi...', pct: 80 },
+  { id: 'step-3', label: 'Menyelesaikan...', pct: 100 },
+];
+
+const statusText = document.getElementById('status-text');
+const progressFill = document.getElementById('progress-fill');
+const progressPct = document.getElementById('progress-pct');
+
+function setProgress(pct) {
+  progressFill.style.width = pct + '%';
+  progressPct.textContent = pct + '%';
+}
+
+function changeStatus(txt) {
+  statusText.style.opacity = 0;
+  setTimeout(() => {
+    statusText.textContent = txt;
+    statusText.style.opacity = 1;
+  }, 300);
+}
+
+// Animate through steps
+let currentStep = 0;
+function runStep(index) {
+  if (index >= steps.length) {
+    // Show human screen
+    setTimeout(showHumanScreen, 400);
+    return;
+  }
+  const s = steps[index];
+  changeStatus(s.label);
+  document.getElementById(s.id).classList.add('active');
+
+  // Animate progress
+  let start = index === 0 ? 0 : steps[index - 1].pct;
+  let target = s.pct;
+  let cur = start;
+  const interval = setInterval(() => {
+    cur = Math.min(cur + 1, target);
+    setProgress(cur);
+    if (cur >= target) {
+      clearInterval(interval);
+      document.getElementById(s.id).classList.remove('active');
+      document.getElementById(s.id).classList.add('done');
+      setTimeout(() => runStep(index + 1), 600);
+    }
+  }, 35);
+}
+
+// Each step ~3.75s total = 15s
+setTimeout(() => runStep(0), 500);
+
+function showHumanScreen() {
+  const s1 = document.getElementById('screen-loading');
+  const s2 = document.getElementById('screen-human');
+  s1.style.opacity = '0';
+  s1.style.transform = 'translateY(-10px)';
+  s1.style.transition = 'opacity 0.4s, transform 0.4s';
+  setTimeout(() => {
+    s1.classList.remove('active');
+    s2.classList.add('active');
+  }, 400);
+}
+
+// ---- SLIDER LOGIC ----
+const track = document.getElementById('slider-track');
+const handle = document.getElementById('slider-handle');
+const fill = document.getElementById('slider-fill');
+const sliderLabel = document.getElementById('slider-label');
+
+let dragging = false;
+let startX = 0;
+let handleLeft = 4;
+const HANDLE_W = 48;
+let trackW = 0;
+let maxLeft = 0;
+let completed = false;
+
+function initSlider() {
+  trackW = track.offsetWidth;
+  maxLeft = trackW - HANDLE_W - 4;
+}
+initSlider();
+window.addEventListener('resize', initSlider);
+
+function startDrag(e) {
+  if (completed) return;
+  dragging = true;
+  startX = (e.touches ? e.touches[0].clientX : e.clientX) - handleLeft;
+  e.preventDefault();
+}
+
+function onDrag(e) {
+  if (!dragging || completed) return;
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  let newLeft = clientX - startX;
+  newLeft = Math.max(4, Math.min(newLeft, maxLeft));
+  handleLeft = newLeft;
+  handle.style.left = newLeft + 'px';
+  fill.style.width = (newLeft + HANDLE_W) + 'px';
+
+  const pct = (newLeft - 4) / (maxLeft - 4);
+  sliderLabel.style.opacity = 1 - pct * 2;
+
+  if (newLeft >= maxLeft - 2) {
+    completeSlider();
+  }
+}
+
+function endDrag() {
+  if (!completed && dragging) {
+    // Snap back
+    dragging = false;
+    handle.style.transition = 'left 0.4s cubic-bezier(0.3,1.5,0.6,1)';
+    fill.style.transition = 'width 0.4s cubic-bezier(0.3,1.5,0.6,1)';
+    handle.style.left = '4px';
+    fill.style.width = '56px';
+    sliderLabel.style.opacity = 1;
+    setTimeout(() => {
+      handle.style.transition = '';
+      fill.style.transition = '';
+    }, 400);
+    handleLeft = 4;
+  }
+  dragging = false;
+}
+
+function completeSlider() {
+  completed = true;
+  dragging = false;
+  handle.style.transition = 'all 0.3s ease';
+  handle.style.background = 'linear-gradient(135deg, #00e5a0, #00c8ff)';
+  handle.style.boxShadow = '0 0 30px rgba(0,229,160,0.6)';
+  sliderLabel.innerHTML = '✓ Terverifikasi';
+  sliderLabel.style.opacity = '1';
+  sliderLabel.style.color = 'var(--success)';
+
+  setTimeout(triggerSuccess, 700);
+}
+
+function triggerSuccess() {
+  const overlay = document.getElementById('success-overlay');
+  overlay.classList.add('show');
+  setTimeout(() => {
+    // Redirect to another page
+    window.location.href = 'https://www.google.com';
+  }, 2200);
+}
+
+handle.addEventListener('mousedown', startDrag);
+handle.addEventListener('touchstart', startDrag, { passive: false });
+document.addEventListener('mousemove', onDrag);
+document.addEventListener('touchmove', onDrag, { passive: false });
+document.addEventListener('mouseup', endDrag);
+document.addEventListener('touchend', endDrag);
+</script>
+</body>
+</html>
